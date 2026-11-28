@@ -3,6 +3,8 @@
 A widget for DankMaterialShell (DMS) displaying the official USD/RUB exchange rate published by the Central Bank of Russia.
 
 ![USD/RUB Rate Widget](screenshots/usd-rub-widget.png)
+![Horizontal bar](screenshots/usd-rub-widget-horizontal.png)
+![Vertical bar](screenshots/usd-rub-widget-vertical.png)
 
 ## Features
 
@@ -44,6 +46,8 @@ This project is licensed under the GNU General Public License v3.0 or later (GPL
 Виджет для DankMaterialShell (DMS), отображающий официальный курс доллара США к российскому рублю, публикуемый Центральным банком Российской Федерации.
 
 ![Виджет USD/RUB](screenshots/usd-rub-widget.png)
+![Горизонтальная панель](screenshots/usd-rub-widget-horizontal.png)
+![Вертикальная панель](screenshots/usd-rub-widget-vertical.png)
 
 ## Возможности
 

@@ -1,4 +1,3 @@
-
 import QtQuick
 import qs.Common
 import qs.Widgets
@@ -17,14 +16,23 @@ PluginComponent {
     property bool historyLoading: false
     property bool historyFailed: false
 
+    readonly property color positiveColor: "#16A36A"
+    readonly property color negativeColor: "#D65A5A"
+
     readonly property string rateText:
         rate > 0
         ? rate.toFixed(2).replace(".", ",")
         : "—"
 
-    readonly property string trend:
-        rate > previousRate ? " ↑"
-        : rate < previousRate ? " ↓"
+    readonly property string rateInt:
+        rate > 0 ? rate.toFixed(2).split(".")[0] : "—"
+
+    readonly property string rateFrac:
+        rate > 0 ? rate.toFixed(2).split(".")[1] : ""
+
+    readonly property string trendArrow:
+        rate > previousRate ? "↑"
+        : rate < previousRate ? "↓"
         : ""
 
     function scheduleRateRetry() {
@@ -48,11 +56,7 @@ PluginComponent {
     function refreshRate() {
         const xhr = new XMLHttpRequest()
 
-        xhr.open(
-            "GET",
-            "https://www.cbr-xml-daily.ru/daily_json.js"
-        )
-
+        xhr.open("GET", "https://www.cbr-xml-daily.ru/daily_json.js")
         xhr.timeout = 15000
 
         xhr.onreadystatechange = function() {
@@ -60,8 +64,8 @@ PluginComponent {
                 return
 
             if (xhr.status !== 200) {
-		root.scheduleRateRetry()                
-		return
+                root.scheduleRateRetry()
+                return
             }
 
             try {
@@ -71,29 +75,26 @@ PluginComponent {
                 if (!usd || !usd.Value || !usd.Nominal)
                     throw new Error("Invalid USD data")
 
-                root.rate =
-                    Number(usd.Value) / Number(usd.Nominal)
+                root.rate = Number(usd.Value) / Number(usd.Nominal)
+                root.previousRate = Number(usd.Previous) / Number(usd.Nominal)
 
-                root.previousRate =
-                    Number(usd.Previous) / Number(usd.Nominal)
-
-		root.rateDate = data.Date
-		root.requestFailed = false
-		root.rateRetryAttempt = 0
-		root.rateRetryTimer.stop()               
+                root.rateDate = data.Date
+                root.requestFailed = false
+                root.rateRetryAttempt = 0
+                rateRetryTimer.stop()
 
             } catch (error) {
                 console.log("USD/RUB: " + error)
-		root.scheduleRateRetry()       
+                root.scheduleRateRetry()
             }
         }
 
         xhr.onerror = function() {
-	    root.scheduleRateRetry()
+            root.scheduleRateRetry()
         }
 
         xhr.ontimeout = function() {
-	    root.scheduleRateRetry()
+            root.scheduleRateRetry()
         }
 
         xhr.send()
@@ -108,10 +109,7 @@ PluginComponent {
         historyLoading = true
         historyFailed = false
 
-        fetchHistory(
-            "https://www.cbr-xml-daily.ru/daily_json.js",
-            21
-        )
+        fetchHistory("https://www.cbr-xml-daily.ru/daily_json.js", 21)
     }
 
     function fetchHistory(url, remaining) {
@@ -139,12 +137,10 @@ PluginComponent {
 
                 const item = {
                     date: data.Date,
-                    rate: Number(usd.Value) /
-                          Number(usd.Nominal)
+                    rate: Number(usd.Value) / Number(usd.Nominal)
                 }
 
-                root.historyRates =
-                    root.historyRates.concat([item])
+                root.historyRates = root.historyRates.concat([item])
 
                 if (remaining > 0 && data.PreviousURL) {
                     let nextUrl = data.PreviousURL
@@ -154,9 +150,7 @@ PluginComponent {
 
                     root.fetchHistory(nextUrl, remaining - 1)
                 } else {
-                    root.historyRates =
-                        root.historyRates.slice().reverse()
-
+                    root.historyRates = root.historyRates.slice().reverse()
                     root.historyLoading = false
                 }
 
@@ -238,36 +232,75 @@ PluginComponent {
         onTriggered: root.refreshRate()
     }
 
-    // Компактный индикатор на панели
+    // Индикатор на горизонтальной панели: $ 82,27 ↑
+    horizontalBarPill: Component {
+        Row {
+            spacing: Theme.spacingXS
 
-horizontalBarPill: Component {
-    StyledRect {
-        id: pill
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "$"
+                color: Theme.primary
+                font.pixelSize: Theme.fontSizeSmall
+            }
 
-        // Естественный размер плашки для расчёта компоновки DMS
-        implicitWidth: label.implicitWidth + Theme.spacingXS * 2
-        implicitHeight: parent.widgetThickness
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.rateText
+                color: Theme.surfaceText
+                font.pixelSize: Theme.fontSizeSmall
+            }
 
-        // Фактический размер
-        width: implicitWidth
-        height: implicitHeight
-
-        radius: Theme.cornerRadius
-        color: Theme.chipSurface
-
-        StyledText {
-            id: label
-
-            anchors.centerIn: parent
-
-            text: "＄ " + root.rateText + root.trend
-
-            color: Theme.surfaceText
-            font.pixelSize: Theme.fontSizeSmall
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.trendArrow !== ""
+                text: root.trendArrow
+                color: root.rate > root.previousRate
+                    ? Theme.primary
+                    : Theme.error
+                font.pixelSize: Theme.fontSizeSmall
+            }
         }
     }
-}
-    verticalBarPill: horizontalBarPill
+
+    // Индикатор на вертикальной панели: $ / 82 / 27 / стрелка
+    verticalBarPill: Component {
+        Column {
+            spacing: 0
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "$"
+                color: Theme.primary
+                font.pixelSize: Theme.fontSizeSmall
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.rateInt
+                color: Theme.surfaceText
+                font.pixelSize: Theme.fontSizeSmall
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.rateFrac !== ""
+                text: root.rateFrac
+                color: Theme.surfaceText
+                font.pixelSize: Theme.fontSizeSmall
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.trendArrow !== ""
+                text: root.trendArrow
+                color: root.rate > root.previousRate
+                    ? Theme.primary
+                    : Theme.error
+                font.pixelSize: Theme.fontSizeSmall
+            }
+        }
+    }
 
     // Всплывающее окно
     popoutWidth: 390
@@ -301,8 +334,8 @@ horizontalBarPill: Component {
                         : "Изменение за месяц"
 
                     color: root.historyChange() >= 0
-                        ? "#16A36A"
-                        : "#D65A5A"
+                        ? root.positiveColor
+                        : root.negativeColor
 
                     font.pixelSize: Theme.fontSizeSmall
                 }
@@ -375,7 +408,7 @@ horizontalBarPill: Component {
                             ? root.historyRates[0].date.slice(0, 10)
                             : ""
 
-                        color: Theme.surfaceText
+                        color: Theme.surfaceVariantText
                         font.pixelSize: Theme.fontSizeSmall
                     }
 
@@ -387,7 +420,7 @@ horizontalBarPill: Component {
                               ].date.slice(0, 10)
                             : ""
 
-                        color: Theme.surfaceText
+                        color: Theme.surfaceVariantText
                         font.pixelSize: Theme.fontSizeSmall
                         horizontalAlignment: Text.AlignRight
                     }
@@ -403,7 +436,7 @@ horizontalBarPill: Component {
 
                         StyledText {
                             text: "Минимум"
-                            color: Theme.surfaceText
+                            color: Theme.surfaceVariantText
                             font.pixelSize: Theme.fontSizeSmall
                         }
 
@@ -422,7 +455,7 @@ horizontalBarPill: Component {
 
                         StyledText {
                             text: "Максимум"
-                            color: Theme.surfaceText
+                            color: Theme.surfaceVariantText
                             font.pixelSize: Theme.fontSizeSmall
                         }
 
@@ -441,7 +474,7 @@ horizontalBarPill: Component {
 
                         StyledText {
                             text: "Изменение"
-                            color: Theme.surfaceText
+                            color: Theme.surfaceVariantText
                             font.pixelSize: Theme.fontSizeSmall
                         }
 
@@ -452,8 +485,8 @@ horizontalBarPill: Component {
                                 : "—"
 
                             color: root.historyChange() >= 0
-                                ? "#16A36A"
-                                : "#D65A5A"
+                                ? root.positiveColor
+                                : root.negativeColor
 
                             font.pixelSize: Theme.fontSizeMedium
                         }
@@ -463,16 +496,17 @@ horizontalBarPill: Component {
                 StyledText {
                     visible: root.historyLoading
                     text: "Загружаю историю курса..."
-                    color: Theme.surfaceText
+                    color: Theme.surfaceVariantText
                     font.pixelSize: Theme.fontSizeSmall
                 }
 
                 StyledText {
                     visible: root.historyFailed
                     text: "Не удалось загрузить историю. Закрой и открой окно повторно."
-                    color: "#D65A5A"
+                    color: root.negativeColor
                     font.pixelSize: Theme.fontSizeSmall
                     wrapMode: Text.WordWrap
+                    width: parent.width
                 }
             }
         }
